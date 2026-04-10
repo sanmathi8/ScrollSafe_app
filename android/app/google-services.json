@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "460137177218",
+    "project_id": "scrollsafe-app",
+    "storage_bucket": "scrollsafe-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:460137177218:android:6e11214458a54ecc03949b",
+        "android_client_info": {
+          "package_name": "com.example.scrollsafe"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBsqRWEKJr0hveCDBqEG7cboYsJKY2Lij4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
