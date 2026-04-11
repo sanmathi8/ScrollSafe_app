@@ -43,7 +43,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       _errorMessage = '';
     });
 
-    final success = await _authService.register(
+    final error = await _authService.register(
       _nameController.text.trim(),
       _emailController.text.trim(),
       _passwordController.text,
@@ -53,7 +53,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       _isLoading = false;
     });
 
-    if (success) {
+    if (error == null) {
       if (mounted) {
         Navigator.of(context).pushAndRemoveUntil(
           MaterialPageRoute(builder: (_) => const HomeLayout()),
@@ -62,7 +62,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       }
     } else {
       setState(() {
-        _errorMessage = 'Registration failed. Email might already exist.';
+        _errorMessage = error; // Display the actual error
       });
     }
   }

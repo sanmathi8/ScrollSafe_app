@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'dart:async';
 import 'dart:math';
+import 'package:provider/provider.dart';
 import '../theme/app_theme.dart';
+import '../services/monitoring_provider.dart';
 
 class ActivityLogScreen extends StatefulWidget {
   const ActivityLogScreen({Key? key}) : super(key: key);
@@ -75,7 +77,11 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
               const SizedBox(height: 32),
               Text('App Breakdown', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 16),
-              _buildAppBreakdown(),
+              Consumer<MonitoringProvider>(
+                builder: (context, monitor, child) {
+                  return _buildAppBreakdown(monitor.detectionHistory);
+                },
+              ),
             ],
           ),
         ),
@@ -186,18 +192,24 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
     );
   }
 
-  Widget _buildAppBreakdown() {
-    final apps = [
-      {'name': 'Instagram', 'time': '2h 15m', 'risk': 'Medium'},
-      {'name': 'YouTube', 'time': '1h 45m', 'risk': 'Low'},
-      {'name': 'Discord', 'time': '1h 00m', 'risk': 'High'},
-    ];
+  Widget _buildAppBreakdown(List<Map<String, dynamic>> history) {
+    if (history.isEmpty) {
+      return const Center(child: Text('No applications detected yet.', style: TextStyle(color: Colors.white54)));
+    }
+
+    final uniqueApps = <String, Map<String, dynamic>>{};
+    for (var log in history) {
+      String name = log['app_name'];
+      if (!uniqueApps.containsKey(name) || log['risk_level'] == 'High') {
+        uniqueApps[name] = log;
+      }
+    }
 
     return Column(
-      children: apps.map((app) {
+      children: uniqueApps.values.take(10).map((app) {
         Color riskColor = AppTheme.primary;
-        if (app['risk'] == 'High') riskColor = AppTheme.secondary;
-        if (app['risk'] == 'Medium') riskColor = AppTheme.warning;
+        if (app['risk_level'] == 'High') riskColor = AppTheme.secondary;
+        if (app['risk_level'] == 'Medium') riskColor = AppTheme.warning;
 
         return Card(
           margin: const EdgeInsets.only(bottom: 12),
@@ -205,10 +217,10 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           child: ListTile(
             leading: Icon(Icons.smartphone, color: riskColor),
-            title: Text(app['name'] as String, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
-            subtitle: Text(app['time'] as String, style: const TextStyle(color: Colors.white70)),
+            title: Text(app['app_name'] as String, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+            subtitle: Text('Status: ${app['action']}', style: const TextStyle(color: Colors.white70)),
             trailing: Chip(
-              label: Text(app['risk'] as String, style: const TextStyle(color: Colors.white, fontSize: 12)),
+              label: Text(app['risk_level'] as String, style: const TextStyle(color: Colors.white, fontSize: 12)),
               backgroundColor: riskColor.withOpacity(0.3),
               side: BorderSide(color: riskColor),
             ),

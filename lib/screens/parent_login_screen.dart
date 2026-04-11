@@ -24,7 +24,7 @@ class _ParentLoginScreenState extends State<ParentLoginScreen> {
       _errorMessage = '';
     });
 
-    final success = await _authService.signInWithEmail(
+    final error = await _authService.signInWithEmail(
       _emailController.text.trim(),
       _passwordController.text,
     );
@@ -33,7 +33,7 @@ class _ParentLoginScreenState extends State<ParentLoginScreen> {
       _isLoading = false;
     });
 
-    if (success) {
+    if (error == null) {
       if (mounted) {
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(builder: (_) => const HomeLayout()),
@@ -41,7 +41,7 @@ class _ParentLoginScreenState extends State<ParentLoginScreen> {
       }
     } else {
       setState(() {
-        _errorMessage = 'Invalid email or password';
+        _errorMessage = error;
       });
     }
   }

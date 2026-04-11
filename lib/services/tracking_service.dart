@@ -40,4 +40,12 @@ class TrackingService {
       return false;
     }
   }
+
+  Future<void> goToHome() async {
+    try {
+      await _channel.invokeMethod('goToHome');
+    } on PlatformException catch (e) {
+      print("Failed to go to home: '${e.message}'.");
+    }
+  }
 }

@@ -20,11 +20,12 @@ class AppTheme {
         elevation: 0,
         centerTitle: true,
       ),
-      textTheme: GoogleFonts.outfitTextTheme(ThemeData.dark().textTheme).copyWith(
-        displayLarge: GoogleFonts.outfit(fontSize: 36, fontWeight: FontWeight.bold, color: Colors.white, letterSpacing: -0.5),
-        titleLarge: GoogleFonts.outfit(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white),
-        bodyLarge: GoogleFonts.outfit(fontSize: 16, color: Colors.white70),
-        bodyMedium: GoogleFonts.outfit(fontSize: 14, color: Colors.white54),
+      // Temporarily using default font to fix white screen on older devices
+      textTheme: const TextTheme(
+        displayLarge: TextStyle(fontSize: 36, fontWeight: FontWeight.bold, color: Colors.white, letterSpacing: -0.5),
+        titleLarge: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white),
+        bodyLarge: TextStyle(fontSize: 16, color: Colors.white70),
+        bodyMedium: TextStyle(fontSize: 14, color: Colors.white54),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -41,7 +42,7 @@ class AppTheme {
           borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide(color: primary, width: 2),
         ),
-        labelStyle: TextStyle(color: Colors.white54),
+        labelStyle: const TextStyle(color: Colors.white54),
         prefixIconColor: Colors.white54,
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../theme/app_theme.dart';
 import '../services/auth_service.dart';
 import '../services/tracking_service.dart';
+import '../services/monitoring_provider.dart';
 import 'parent_login_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -29,12 +31,16 @@ class _SettingsScreenState extends State<SettingsScreen> with AutomaticKeepAlive
       body: ListView(
         padding: const EdgeInsets.all(16.0),
         children: [
-          _buildSectionHeader('AI Screen Scan Settings'),
-          _buildSwitchTile(
-            title: 'Enable AI Screen Scans',
-            subtitle: 'Periodically capture and analyze screen for toxicity and safety issues.',
-            value: _aiScanEnabled,
-            onChanged: (val) => setState(() => _aiScanEnabled = val),
+          _buildSectionHeader('Parent Control Mode'),
+          Consumer<MonitoringProvider>(
+            builder: (context, monitor, child) {
+              return _buildSwitchTile(
+                title: 'Monitoring Mode: ${monitor.isMonitoringEnabled ? 'ON' : 'OFF'}',
+                subtitle: 'Enable or disable complete background AI screen scanning and tracking.',
+                value: monitor.isMonitoringEnabled,
+                onChanged: (val) => monitor.setMonitoring(val),
+              );
+            },
           ),
           _buildSwitchTile(
             title: 'Real-time Alerts',

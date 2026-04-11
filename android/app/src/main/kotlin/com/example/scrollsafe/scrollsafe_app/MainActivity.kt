@@ -33,6 +33,13 @@ class MainActivity: FlutterActivity() {
                     // Start MediaProjection service for OCR logic
                     result.success(true)
                 }
+                "goToHome" -> {
+                    val homeIntent = Intent(Intent.ACTION_MAIN)
+                    homeIntent.addCategory(Intent.CATEGORY_HOME)
+                    homeIntent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                    startActivity(homeIntent)
+                    result.success(true)
+                }
                 else -> result.notImplemented()
             }
         }

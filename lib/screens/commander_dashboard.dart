@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 import 'dart:async';
+import 'dart:convert';
+import 'package:provider/provider.dart';
 import '../theme/app_theme.dart';
 import 'settings_screen.dart';
 import '../services/tracking_service.dart';
+import '../services/monitoring_provider.dart';
+import '../services/api_client.dart';
+import 'blocked_overlay_screen.dart';
 
 class CommanderDashboard extends StatefulWidget {
   const CommanderDashboard({Key? key}) : super(key: key);
@@ -40,6 +45,16 @@ class _CommanderDashboardState extends State<CommanderDashboard> {
     _simulationTimer = Timer.periodic(const Duration(seconds: 3), (timer) async {
       if (!mounted) return;
       
+      final monitor = Provider.of<MonitoringProvider>(context, listen: false);
+      if (!monitor.isMonitoringEnabled) {
+         setState(() {
+           _currentRisk = 'INACTIVE';
+           _currentRiskColor = Colors.grey;
+           _riskSubtitle = 'Parent Control Mode is OFF';
+         });
+         return;
+      }
+      
       bool hasPermission = await _trackingService.checkUsagePermission();
       if (!hasPermission) {
          setState(() {
@@ -55,11 +70,42 @@ class _CommanderDashboardState extends State<CommanderDashboard> {
 
       Map<String, dynamic> detectedApp = _parsePackageName(rawPackage);
 
+      try {
+        final response = await ApiClient.postMultipart('/api/scan', {
+           'app_name': detectedApp['name'],
+        });
+
+        if (response.statusCode == 200) {
+           final Map<String, dynamic> result = jsonDecode(response.body);
+           monitor.addScanResult(result);
+           
+           detectedApp['risk'] = result['risk_level'];
+           if (result['risk_level'] == 'High') detectedApp['color'] = AppTheme.secondary;
+           else if (result['risk_level'] == 'Medium') detectedApp['color'] = AppTheme.warning;
+           else detectedApp['color'] = AppTheme.primary;
+
+           if (result['action'] == 'Blocked' && mounted) {
+             // Force Android back to the Home Screen (minimizes Instagram/evil app immediately)
+             _trackingService.goToHome();
+             
+             Navigator.of(context).push(MaterialPageRoute(
+               builder: (_) => BlockedOverlayScreen(
+                 appName: result['app_name'], 
+                 detectedIssue: result['detected_issue']
+               )
+             ));
+           }
+        }
+      } catch (e) {
+         print("Backend Simulation Error: $e");
+      }
+
       setState(() {
-        // Avoid adding duplicates continuously if user stays on one app
         if (_activeApps.isEmpty || _activeApps.first['name'] != detectedApp['name']) {
            _activeApps.insert(0, detectedApp);
-           if (_activeApps.length > 4) _activeApps.removeLast();
+           if (_activeApps.length > 10) _activeApps.removeLast();
+        } else {
+           _activeApps[0] = detectedApp;
         }
         _refreshRiskState();
       });

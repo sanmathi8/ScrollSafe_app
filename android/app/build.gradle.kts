@@ -35,6 +35,13 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+            
+            // Disable shrinking to fix ML Kit 'Missing Class' errors
+            isMinifyEnabled = false
+            isShrinkResources = false
+            
+            // Add ProGuard rules just in case
+            proguardFiles("proguard-rules.pro")
         }
     }
 }
