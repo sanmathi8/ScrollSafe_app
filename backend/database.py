@@ -1,3 +1,6 @@
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import declarative_base
 import os
 
 # Use DATABASE_URL from environment for Cloud (Render/PostgreSQL)
