@@ -7,10 +7,10 @@ class BlockedOverlayScreen extends StatelessWidget {
   final String detectedIssue;
 
   const BlockedOverlayScreen({
-    Key? key,
+    super.key,
     required this.appName,
     required this.detectedIssue,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -53,9 +53,9 @@ class BlockedOverlayScreen extends StatelessWidget {
                 padding: const EdgeInsets.all(12),
                 margin: const EdgeInsets.symmetric(vertical: 24),
                 decoration: BoxDecoration(
-                  color: AppTheme.secondary.withOpacity(0.1),
+                  color: AppTheme.secondary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppTheme.secondary.withOpacity(0.5)),
+                  border: Border.all(color: AppTheme.secondary.withValues(alpha: 0.5)),
                 ),
                 child: Text(
                   'Reason: $detectedIssue',

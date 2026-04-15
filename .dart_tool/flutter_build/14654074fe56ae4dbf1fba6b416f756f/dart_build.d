@@ -1,0 +1,1 @@
+ D:\\ScrollSafe_app\\.dart_tool\\flutter_build\\14654074fe56ae4dbf1fba6b416f756f\\dart_build_result.json:  C:\\flutter\\bin\\cache\\dart-sdk\\version D:\\ScrollSafe_app\\.dart_tool\\package_config.json D:\\ScrollSafe_app\\pubspec.yaml d:\\scrollsafe_app\\.dart_tool\\package_config.json

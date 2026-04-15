@@ -1,0 +1,1 @@
+ D:\\ScrollSafe_app\\.dart_tool\\flutter_build\\c5f117edb0c2366e2631c9c03df969d5\\native_assets.json: 

@@ -4,7 +4,7 @@ import '../theme/app_theme.dart';
 import '../services/monitoring_provider.dart';
 
 class AiScreenScanView extends StatefulWidget {
-  const AiScreenScanView({Key? key}) : super(key: key);
+  const AiScreenScanView({super.key});
 
   @override
   _AiScreenScanViewState createState() => _AiScreenScanViewState();
@@ -50,52 +50,44 @@ class _AiScreenScanViewState extends State<AiScreenScanView> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      if (!isThreat)
+                      if (!isThreat) ...[
                         const SizedBox(
-                          width: 40,
-                          height: 40,
-                          child: CircularProgressIndicator(color: Colors.white24, strokeWidth: 2),
+                          width: 60,
+                          height: 60,
+                          child: CircularProgressIndicator(color: AppTheme.primary, strokeWidth: 1),
                         ),
-                      const SizedBox(height: 16),
-                      if (!hasData)
+                        const SizedBox(height: 24),
                         const Text(
-                          'Scanning background frames...',
-                          style: TextStyle(color: Colors.white54, fontSize: 14),
-                        )
-                      else if (isThreat)
-                        Column(
-                          children: [
-                            Text(
-                              '⚠️ Toxic content detected',
-                              style: TextStyle(
-                                color: AppTheme.secondary,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 24,
-                                letterSpacing: 2,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text('Risk Level: ${latest['risk_level']}', style: const TextStyle(color: Colors.white, fontSize: 16)),
-                            Text('Toxicity: ${latest['risk_score']}%', style: const TextStyle(color: Colors.white, fontSize: 16)),
-                            Padding(
-                              padding: const EdgeInsets.all(16.0),
-                              child: Text(
-                                'Detected Issue: ${latest['detected_issue']}',
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(color: Colors.white70, fontSize: 14),
-                              ),
-                            ),
-                          ],
-                        )
-                      else
+                          'AI ENGINE ACTIVE',
+                          style: TextStyle(color: AppTheme.primary, fontWeight: FontWeight.bold, letterSpacing: 2),
+                        ),
                         const Text(
-                          '✅ No harmful content detected',
+                          'Scanning background activity...',
+                          style: TextStyle(color: Colors.white38, fontSize: 12),
+                        ),
+                      ] else ...[
+                        const Icon(Icons.gpp_maybe, color: AppTheme.secondary, size: 64),
+                        const SizedBox(height: 16),
+                        Text(
+                          'THREAT DETECTED',
                           style: TextStyle(
-                            color: AppTheme.primary,
+                            color: AppTheme.secondary,
                             fontWeight: FontWeight.bold,
-                            fontSize: 20,
+                            fontSize: 24,
+                            letterSpacing: 2,
                           ),
                         ),
+                        const SizedBox(height: 8),
+                        Text('App: ${latest['packageName']}', style: const TextStyle(color: Colors.white, fontSize: 16)),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 16),
+                          child: Text(
+                            'Reason: ${latest['reason']}',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: Colors.white70, fontSize: 14),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -131,7 +123,7 @@ class _AiScreenScanViewState extends State<AiScreenScanView> {
                 child: Container(
                   height: 300,
                   decoration: BoxDecoration(
-                    color: AppTheme.cardColor.withOpacity(0.95),
+                    color: AppTheme.cardColor.withValues(alpha: 0.95),
                     borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
                   ),
                   child: Column(
@@ -191,7 +183,7 @@ class _AiScreenScanViewState extends State<AiScreenScanView> {
               shape: BoxShape.circle,
               color: indicatorColor,
               boxShadow: [
-                BoxShadow(color: indicatorColor.withOpacity(0.5), blurRadius: 8),
+                BoxShadow(color: indicatorColor.withValues(alpha: 0.5), blurRadius: 8),
               ],
             ),
           ),

@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import 'commander_dashboard.dart';
-import 'activity_log_screen.dart';
+import 'dashboard_screen.dart';
 import 'security_center_screen.dart';
 import 'ai_screen_scan.dart';
 import 'settings_screen.dart';
+
 
 class HomeLayout extends StatefulWidget {
   const HomeLayout({Key? key}) : super(key: key);
@@ -17,11 +18,12 @@ class _HomeLayoutState extends State<HomeLayout> {
   int _currentIndex = 0;
   final List<Widget> _pages = [
     const CommanderDashboard(),
-    const ActivityLogScreen(),
+    const DashboardScreen(),
     const SecurityCenterScreen(),
     const AiScreenScanView(),
     const SettingsScreen(),
   ];
+
 
   @override
   Widget build(BuildContext context) {

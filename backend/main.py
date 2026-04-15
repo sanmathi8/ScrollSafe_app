@@ -162,6 +162,87 @@ def forgot_password(request: PasswordResetRequest, db: Session = Depends(get_db)
 
 from fastapi import Form, File, UploadFile
 import random
+import json
+from datetime import datetime, date
+
+class UsageLogEntry(BaseModel):
+    package_name: str
+    duration_seconds: int
+    timestamp: str
+
+class SyncData(BaseModel):
+    user_id: int
+    logs: list[UsageLogEntry]
+    ai_detections_count: int
+    blocked_attempts_count: int
+
+@app.post("/api/usage/sync")
+async def sync_usage(data: SyncData, db: Session = Depends(get_db)):
+    # 1. Save individual raw logs
+    for entry in data.logs:
+        new_log = models.UsageSession(
+            user_id=data.user_id,
+            package_name=entry.package_name,
+            duration_seconds=entry.duration_seconds,
+            timestamp=datetime.fromisoformat(entry.timestamp)
+        )
+        db.add(new_log)
+    
+    # 2. Update/Create Daily Aggregation
+    today_str = date.today().isoformat()
+    daily_stats = db.query(models.DailyStats).filter(
+        models.DailyStats.user_id == data.user_id,
+        models.DailyStats.date == today_str
+    ).first()
+    
+    if not daily_stats:
+        daily_stats = models.DailyStats(user_id=data.user_id, date=today_str)
+        db.add(daily_stats)
+    
+    # Hybrid Formula: Unsafe Score = (AI harmful detections × 1.0) + (Blocked attempts × 0.5)
+    new_unsafe_increment = (data.ai_detections_count * 1.0) + (data.blocked_attempts_count * 0.5)
+    daily_stats.unsafe_score += new_unsafe_increment
+    daily_stats.threat_count += (data.ai_detections_count + data.blocked_attempts_count)
+    
+    total_new_duration = sum(e.duration_seconds for e in data.logs)
+    daily_stats.total_seconds += total_new_duration
+    
+    # Update Top Apps JSON
+    current_apps = json.loads(daily_stats.top_apps_json)
+    for entry in data.logs:
+        current_apps[entry.package_name] = current_apps.get(entry.package_name, 0) + entry.duration_seconds
+    daily_stats.top_apps_json = json.dumps(current_apps)
+    
+    db.commit()
+    return {"status": "success", "synced_logs": len(data.logs)}
+
+@app.get("/api/usage/stats")
+async def get_stats(user_id: int, db: Session = Depends(get_db)):
+    # Fetch last 7 days for the trend graph
+    stats = db.query(models.DailyStats).filter(
+        models.DailyStats.user_id == user_id
+    ).order_by(models.DailyStats.date.desc()).limit(7).all()
+    
+    if not stats:
+        return {"today": None, "weekly": []}
+    
+    today_stats = stats[0] if stats[0].date == date.today().isoformat() else None
+    
+    return {
+        "today": {
+            "total_minutes": today_stats.total_seconds // 60 if today_stats else 0,
+            "unsafe_score": today_stats.unsafe_score if today_stats else 0,
+            "threats": today_stats.threat_count if today_stats else 0,
+            "top_apps": json.loads(today_stats.top_apps_json) if today_stats else {}
+        },
+        "history": [
+            {
+                "date": s.date,
+                "score": s.unsafe_score,
+                "total_min": s.total_seconds // 60
+            } for s in stats
+        ]
+    }
 
 @app.post("/api/scan")
 async def process_scan(app_name: str = Form(...), image: UploadFile = File(None)):
@@ -211,3 +292,4 @@ async def process_scan(app_name: str = Form(...), image: UploadFile = File(None)
         "detected_issue": issue,
         "action": action
     }
+

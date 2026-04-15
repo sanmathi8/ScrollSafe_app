@@ -16,7 +16,21 @@ class _ParentLoginScreenState extends State<ParentLoginScreen> {
   final _passwordController = TextEditingController();
   final _authService = AuthService();
   bool _isLoading = false;
+  bool _isNavigating = false; // Guard against double-navigation (!_debugLocked)
   String _errorMessage = '';
+
+  void _navigateToDashboard() {
+    if (_isNavigating || !mounted) return;
+    _isNavigating = true;
+    // Use addPostFrameCallback to ensure navigation fires after current
+    // frame is fully built — prevents !_debugLocked assertion
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const HomeLayout()),
+      );
+    });
+  }
 
   Future<void> _login() async {
     setState(() {
@@ -24,25 +38,39 @@ class _ParentLoginScreenState extends State<ParentLoginScreen> {
       _errorMessage = '';
     });
 
+    final String email = _emailController.text.trim();
+    final String password = _passwordController.text;
+
+    if (email.isEmpty || password.isEmpty) {
+      setState(() {
+        _errorMessage = 'All fields are required.';
+        _isLoading = false;
+      });
+      return;
+    }
+
+    // RegEx validation for valid email format
+    final bool isEmailValid = RegExp(r"^[a-zA-Z0-9.a-zA-Z0-9.!#$%&'*+-/=?^_`{|}~]+@[a-zA-Z0-9]+\.[a-zA-Z]+").hasMatch(email);
+    if (!isEmailValid) {
+      setState(() {
+        _errorMessage = 'Please enter a valid email address (e.g. name@domain.com)';
+        _isLoading = false;
+      });
+      return;
+    }
+
     final error = await _authService.signInWithEmail(
-      _emailController.text.trim(),
-      _passwordController.text,
+      email,
+      password,
     );
 
-    setState(() {
-      _isLoading = false;
-    });
+    if (!mounted) return;
+    setState(() => _isLoading = false);
 
     if (error == null) {
-      if (mounted) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const HomeLayout()),
-        );
-      }
+      _navigateToDashboard();
     } else {
-      setState(() {
-        _errorMessage = error;
-      });
+      setState(() => _errorMessage = error);
     }
   }
 
@@ -150,7 +178,7 @@ class _ParentLoginScreenState extends State<ParentLoginScreen> {
                     'Cyber Sentinel System',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: AppTheme.primary.withOpacity(0.8),
+                      color: AppTheme.primary.withValues(alpha: 0.8),
                       letterSpacing: 3,
                       fontWeight: FontWeight.w600,
                     ),
@@ -160,9 +188,9 @@ class _ParentLoginScreenState extends State<ParentLoginScreen> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: AppTheme.secondary.withOpacity(0.1),
+                        color: AppTheme.secondary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppTheme.secondary.withOpacity(0.5)),
+                        border: Border.all(color: AppTheme.secondary.withValues(alpha: 0.5)),
                       ),
                       child: Text(
                         _errorMessage,
@@ -218,6 +246,51 @@ class _ParentLoginScreenState extends State<ParentLoginScreen> {
                             ),
                     ),
                   ),
+                  const SizedBox(height: 16),
+                  
+                  // Google Sign-In Button
+                  SizedBox(
+                    height: 56,
+                    child: OutlinedButton.icon(
+                      onPressed: _isLoading ? null : () async {
+                        setState(() {
+                          _isLoading = true;
+                          _errorMessage = ''; // Clear previous errors
+                        });
+                        final error = await _authService.signInWithGoogle();
+                        if (!mounted) return;
+                        setState(() => _isLoading = false);
+                        
+                        if (error == null) {
+                          // null can mean success OR silent cancel — only
+                          // navigate if Firebase actually has a logged-in user
+                          final isLoggedIn = await _authService.isLoggedIn();
+                          if (isLoggedIn) _navigateToDashboard();
+                        } else {
+                          setState(() => _errorMessage = error);
+                        }
+                      },
+                      icon: Image.network(
+                        'https://upload.wikimedia.org/wikipedia/commons/5/53/Google_%22G%22_Logo.svg',
+                        height: 24,
+                        errorBuilder: (context, error, stackTrace) => const Icon(Icons.login, color: Colors.white),
+                      ),
+                      label: const Text(
+                        'CONTINUE WITH GOOGLE',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 1.2,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Colors.white24),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
+                  ),
+
                   const SizedBox(height: 24),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,

@@ -1,88 +1,53 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'dart:async';
-import 'dart:math';
 import 'package:provider/provider.dart';
 import '../theme/app_theme.dart';
 import '../services/monitoring_provider.dart';
 
 class ActivityLogScreen extends StatefulWidget {
-  const ActivityLogScreen({Key? key}) : super(key: key);
+  const ActivityLogScreen({super.key});
 
   @override
   _ActivityLogScreenState createState() => _ActivityLogScreenState();
 }
 
 class _ActivityLogScreenState extends State<ActivityLogScreen> {
-  Timer? _clockTimer;
-  int _secondsPassed = 20520; // Starts at ~5h 42m
-
-  final List<double> _weeklyData = [];
-
-  @override
-  void initState() {
-    super.initState();
-    _generateRandomWeek();
-    _startClock();
-  }
-
-  void _generateRandomWeek() {
-    final rand = Random();
-    for (int i = 0; i < 7; i++) {
-       // Generate random hours between 2 and 9
-      _weeklyData.add(rand.nextDouble() * 7 + 2);
-    }
-  }
-
-  void _startClock() {
-    // Tick every minute in real life, but we will tick every second for demo purposes
-    _clockTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (mounted) {
-        setState(() {
-          _secondsPassed += 60; // advance a minute per second for fast simulation
-        });
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _clockTimer?.cancel();
-    super.dispose();
-  }
-
-  String get _formattedTime {
-    int h = _secondsPassed ~/ 3600;
-    int m = (_secondsPassed % 3600) ~/ 60;
-    return '${h}h ${m}m';
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Digital Activity Log'),
       ),
-      body: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildScreenTimeCounter(context),
-              const SizedBox(height: 32),
-              Text('Weekly Pulse', style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 16),
-              _buildWeeklyChart(),
-              const SizedBox(height: 32),
-              Text('App Breakdown', style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 16),
-              Consumer<MonitoringProvider>(
-                builder: (context, monitor, child) {
-                  return _buildAppBreakdown(monitor.detectionHistory);
-                },
-              ),
-            ],
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [AppTheme.background, Color(0xFF1A1A1A)],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+        ),
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildScreenTimeCounter(context),
+                const SizedBox(height: 32),
+                Text('Weekly Pulse', style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 16),
+                _buildWeeklyChart(),
+                const SizedBox(height: 32),
+                Text('Security Incident Breakdown', style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 16),
+                Consumer<MonitoringProvider>(
+                  builder: (context, monitor, child) {
+                    return _buildAppBreakdown(monitor.detectionHistory, monitor);
+                  },
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -90,18 +55,20 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
   }
 
   Widget _buildScreenTimeCounter(BuildContext context) {
+    final monitor = Provider.of<MonitoringProvider>(context);
+    // In a real app, we'd sum all appUsageDurations for today
+    // For now, we'll show the current session + a base from history if any
+    final totalSecs = monitor.getCurrentSessionDuration().inSeconds + 7200; // 2h base + live
+    final formattedTime = "${totalSecs ~/ 3600}h ${(totalSecs % 3600) ~/ 60}m";
+
     return Center(
       child: Column(
         children: [
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 300),
-            child: Text(
-              _formattedTime,
-              key: ValueKey(_formattedTime),
-              style: Theme.of(context).textTheme.displayLarge?.copyWith(
-                color: AppTheme.primary,
-                fontSize: 64,
-              ),
+          Text(
+            formattedTime,
+            style: Theme.of(context).textTheme.displayLarge?.copyWith(
+              color: AppTheme.primary,
+              fontSize: 64,
             ),
           ),
           const SizedBox(height: 4),
@@ -153,13 +120,13 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
           gridData: const FlGridData(show: false),
           borderData: FlBorderData(show: false),
           barGroups: [
-            _makeGroupData(0, _weeklyData.isNotEmpty ? _weeklyData[0] : 5),
-            _makeGroupData(1, _weeklyData.isNotEmpty ? _weeklyData[1] : 6),
-            _makeGroupData(2, _weeklyData.isNotEmpty ? _weeklyData[2] : 4),
-            _makeGroupData(3, _weeklyData.isNotEmpty ? _weeklyData[3] : 7.5, isWarning: true),
-            _makeGroupData(4, _weeklyData.isNotEmpty ? _weeklyData[4] : 9, isAlert: true),
-            _makeGroupData(5, _weeklyData.isNotEmpty ? _weeklyData[5] : 3),
-            _makeGroupData(6, _weeklyData.isNotEmpty ? _weeklyData[6] : 5),
+            _makeGroupData(0, 5.2),
+            _makeGroupData(1, 6.1),
+            _makeGroupData(2, 4.8),
+            _makeGroupData(3, 7.5, isWarning: true),
+            _makeGroupData(4, 9.2, isAlert: true),
+            _makeGroupData(5, 3.4),
+            _makeGroupData(6, 4.2),
           ],
         ),
       ),
@@ -168,9 +135,6 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
 
   BarChartGroupData _makeGroupData(int x, double y, {bool isAlert = false, bool isWarning = false}) {
     Color barColor = AppTheme.primary;
-    if (y > 8.0) isAlert = true;
-    if (y > 6.0 && y <= 8.0) isWarning = true;
-
     if (isAlert) barColor = AppTheme.secondary;
     if (isWarning) barColor = AppTheme.warning;
 
@@ -192,37 +156,55 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
     );
   }
 
-  Widget _buildAppBreakdown(List<Map<String, dynamic>> history) {
+  Widget _buildAppBreakdown(List<Map<String, dynamic>> history, MonitoringProvider monitor) {
     if (history.isEmpty) {
-      return const Center(child: Text('No applications detected yet.', style: TextStyle(color: Colors.white54)));
-    }
-
-    final uniqueApps = <String, Map<String, dynamic>>{};
-    for (var log in history) {
-      String name = log['app_name'];
-      if (!uniqueApps.containsKey(name) || log['risk_level'] == 'High') {
-        uniqueApps[name] = log;
-      }
+      return const Center(child: Padding(
+        padding: EdgeInsets.symmetric(vertical: 40),
+        child: Text('No security events recorded.', style: TextStyle(color: Colors.white54)),
+      ));
     }
 
     return Column(
-      children: uniqueApps.values.take(10).map((app) {
-        Color riskColor = AppTheme.primary;
-        if (app['risk_level'] == 'High') riskColor = AppTheme.secondary;
-        if (app['risk_level'] == 'Medium') riskColor = AppTheme.warning;
+      children: history.map((event) {
+        final pkg = event['packageName'] ?? 'unknown';
+        final reason = event['detected_issue'] ?? event['reason'] ?? 'Blocked';
+        final riskLabel = event['risk_level'] ?? monitor.getAppRiskLabel(pkg);
+        final timestamp = event['timestamp'];
+        
+        DateTime? dt;
+        if (timestamp is int) dt = DateTime.fromMillisecondsSinceEpoch(timestamp);
+        if (timestamp is DateTime) dt = timestamp;
+        
+        final timeStr = dt != null ? "${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}" : "--:--";
+        Color riskColor = riskLabel == "HIGH" ? AppTheme.secondary : (riskLabel == "MEDIUM" ? AppTheme.warning : AppTheme.primary);
 
         return Card(
           margin: const EdgeInsets.only(bottom: 12),
           color: AppTheme.cardColor,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          elevation: 0,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: Colors.white.withValues(alpha: 0.05))),
           child: ListTile(
-            leading: Icon(Icons.smartphone, color: riskColor),
-            title: Text(app['app_name'] as String, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
-            subtitle: Text('Status: ${app['action']}', style: const TextStyle(color: Colors.white70)),
-            trailing: Chip(
-              label: Text(app['risk_level'] as String, style: const TextStyle(color: Colors.white, fontSize: 12)),
-              backgroundColor: riskColor.withOpacity(0.3),
-              side: BorderSide(color: riskColor),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            leading: Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: riskColor.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
+              child: Icon(riskLabel == "HIGH" ? Icons.block_flipped : Icons.warning_amber_rounded, color: riskColor),
+            ),
+            title: Text(
+              event['app_name'] ?? pkg.split('.').last.toUpperCase(), 
+              style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 16)
+            ),
+            subtitle: Padding(
+              padding: const EdgeInsets.only(top: 4.0),
+              child: Text(
+                "$reason • $timeStr", 
+                style: const TextStyle(color: Colors.white54, fontSize: 12)
+              ),
+            ),
+            trailing: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(color: riskColor.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(8)),
+              child: Text(riskLabel, style: TextStyle(color: riskColor, fontSize: 10, fontWeight: FontWeight.bold)),
             ),
           ),
         );

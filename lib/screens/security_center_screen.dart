@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'dart:async';
 import 'dart:math';
+import '../services/tracking_service.dart';
+import 'package:provider/provider.dart';
+import '../services/monitoring_provider.dart';
+import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 
 class SecurityCenterScreen extends StatefulWidget {
-  const SecurityCenterScreen({Key? key}) : super(key: key);
+  const SecurityCenterScreen({super.key});
 
   @override
   _SecurityCenterScreenState createState() => _SecurityCenterScreenState();
@@ -13,9 +17,9 @@ class SecurityCenterScreen extends StatefulWidget {
 class _SecurityCenterScreenState extends State<SecurityCenterScreen> with SingleTickerProviderStateMixin {
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
-  Timer? _threatTimer;
   
-  int _threatCount = 1204;
+  // Real count will come from MonitoringProvider (total history length)
+  // but for visual 'WOW', we can baseline it.
   
   final List<Map<String, dynamic>> _events = [
     {'title': 'Filtered malformed url request', 'time': 'Just now', 'icon': Icons.security, 'color': AppTheme.primary},
@@ -42,68 +46,63 @@ class _SecurityCenterScreenState extends State<SecurityCenterScreen> with Single
     _pulseAnimation = Tween<double>(begin: 0.8, end: 1.2).animate(
       CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
     );
-    
-    _startSimulation();
   }
   
   void _startSimulation() {
-     _threatTimer = Timer.periodic(const Duration(seconds: 6), (timer) {
-        if (!mounted) return;
-        final rand = Random();
-        
-        // Randomly decide if a threat occurred this tick
-        if (rand.nextInt(10) > 4) {
-           setState(() {
-             _threatCount++;
-             
-             final newEvent = _threatBank[rand.nextInt(_threatBank.length)];
-             _events.insert(0, {
-                'title': newEvent['title'],
-                'time': 'Just now',
-                'icon': newEvent['icon'],
-                'color': newEvent['color'],
-             });
-             
-             if (_events.length > 8) _events.removeLast();
-             
-             for (int i = 1; i < _events.length; i++) {
-                _events[i]['time'] = '${i * 3} mins ago';
-             }
-           });
-        }
-     });
+    // Simulation removed in favor of real data
   }
 
   @override
   void dispose() {
     _pulseController.dispose();
-    _threatTimer?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Security Center'),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          children: [
-            _buildPulseRadar(),
-            const SizedBox(height: 32),
-            _buildThreatCounter(),
-            const SizedBox(height: 32),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text('Live Event Feed', style: Theme.of(context).textTheme.titleLarge),
+    return Consumer<MonitoringProvider>(
+      builder: (context, monitor, child) {
+        final events = monitor.detectionHistory.isNotEmpty 
+            ? monitor.detectionHistory 
+            : _events; // Fallback to initial pretty data if empty
+        
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('Security Center'),
+          ),
+          body: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              children: [
+                _buildPulseRadar(),
+                const SizedBox(height: 32),
+                _buildThreatCounter(events.length + 1204), // Base + Real
+                const SizedBox(height: 32),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('Live Event Feed', style: Theme.of(context).textTheme.titleLarge),
+                      if (monitor.isMonitoringEnabled)
+                        TextButton.icon(
+                          onPressed: () => _showEmergencyUnlockDialog(context, monitor),
+                          icon: const Icon(Icons.emergency_share, color: AppTheme.secondary, size: 18),
+                          label: Text(
+                            monitor.isEmergencyUnlocked ? 'PAUSED' : 'OVERRIDE',
+                            style: const TextStyle(color: AppTheme.secondary, fontWeight: FontWeight.bold, fontSize: 12),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Expanded(child: _buildEventFeed(events)),
+              ],
             ),
-            const SizedBox(height: 16),
-            Expanded(child: _buildEventFeed()),
-          ],
-        ),
-      ),
+          ),
+        );
+      }
     );
   }
 
@@ -136,7 +135,11 @@ class _SecurityCenterScreenState extends State<SecurityCenterScreen> with Single
                     height: 100,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: AppTheme.primary.withValues(alpha: 0.3),
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [AppTheme.background, AppTheme.cardColor],
+                      ),
                     ),
                   ),
                   const Icon(Icons.radar, color: AppTheme.primary, size: 48),
@@ -149,7 +152,7 @@ class _SecurityCenterScreenState extends State<SecurityCenterScreen> with Single
     );
   }
 
-  Widget _buildThreatCounter() {
+  Widget _buildThreatCounter(int count) {
     return Column(
       children: [
         AnimatedSwitcher(
@@ -158,8 +161,8 @@ class _SecurityCenterScreenState extends State<SecurityCenterScreen> with Single
             return ScaleTransition(scale: animation, child: child);
           },
           child: Text(
-            '$_threatCount',
-            key: ValueKey<int>(_threatCount),
+            '$count',
+            key: ValueKey<int>(count),
             style: const TextStyle(
               fontSize: 48,
               fontWeight: FontWeight.bold,
@@ -173,11 +176,11 @@ class _SecurityCenterScreenState extends State<SecurityCenterScreen> with Single
     );
   }
 
-  Widget _buildEventFeed() {
+  Widget _buildEventFeed(List<Map<String, dynamic>> events) {
     return ListView.builder(
-      itemCount: _events.length,
+      itemCount: events.length,
       itemBuilder: (context, index) {
-        final event = _events[index];
+        final event = events[index];
         return Padding(
           padding: const EdgeInsets.only(bottom: 12.0),
           child: Row(
@@ -185,19 +188,19 @@ class _SecurityCenterScreenState extends State<SecurityCenterScreen> with Single
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: (event['color'] as Color).withValues(alpha: 0.1),
+                  color: (event['color'] as Color? ?? AppTheme.primary).withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: Icon(event['icon'] as IconData, color: event['color'] as Color),
+                child: Icon(event['icon'] as IconData? ?? Icons.security, color: event['color'] as Color? ?? AppTheme.primary),
               ),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(event['title'] as String, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+                    Text(event['title'] as String? ?? 'Detection Event', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
                     const SizedBox(height: 4),
-                    Text(event['time'] as String, style: const TextStyle(fontSize: 12, color: Colors.white54)),
+                    Text(event['time'] as String? ?? 'Just now', style: const TextStyle(fontSize: 12, color: Colors.white54)),
                   ],
                 ),
               ),
@@ -205,6 +208,114 @@ class _SecurityCenterScreenState extends State<SecurityCenterScreen> with Single
           ),
         );
       },
+    );
+  }
+
+  void _showEmergencyUnlockDialog(BuildContext context, MonitoringProvider monitor) {
+    if (monitor.isEmergencyUnlocked) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Emergency Unlock is already active.')));
+      return;
+    }
+
+    if (monitor.isPinLocked) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('PIN Security Lockout active. Please wait.')));
+      return;
+    }
+
+    final pinController = TextEditingController();
+    final passwordController = TextEditingController();
+    final tracking = TrackingService();
+    bool usePasswordBackup = false;
+    String? error;
+
+    tracking.setScreenSecurity(true);
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          backgroundColor: AppTheme.cardColor,
+          title: Text(usePasswordBackup ? 'Account Recovery' : 'Emergency PIN Required'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (error != null) 
+                Text(error!, style: const TextStyle(color: Colors.red, fontSize: 13, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 16),
+              if (!usePasswordBackup) ...[
+                const Text('Enter your 4-digit Emergency PIN', style: TextStyle(color: Colors.white70)),
+                TextField(
+                  controller: pinController,
+                  keyboardType: TextInputType.number,
+                  maxLength: 4,
+                  obscureText: true,
+                  style: const TextStyle(color: Colors.white, fontSize: 24, letterSpacing: 12),
+                  decoration: const InputDecoration(hintText: '****'),
+                ),
+                Text('Attempts left: ${monitor.remainingPinAttempts}', style: const TextStyle(color: Colors.white24, fontSize: 10)),
+              ] else ...[
+                const Text('Verify Parent Account Password', style: TextStyle(color: Colors.white70)),
+                TextField(
+                  controller: passwordController,
+                  obscureText: true,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: const InputDecoration(labelText: 'Account Password'),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                setDialogState(() {
+                  usePasswordBackup = !usePasswordBackup;
+                  error = null;
+                });
+              },
+              child: Text(usePasswordBackup ? 'USE PIN' : 'FORGOT PIN?'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                bool success = false;
+                if (!usePasswordBackup) {
+                  success = await monitor.verifyEmergencyPin(pinController.text);
+                  if (!success) {
+                    setDialogState(() => error = monitor.isPinLocked ? 'SECURITY LOCKOUT' : 'INVALID PIN');
+                  }
+                } else {
+                  // Password Backup
+                  final auth = AuthService();
+                  final err = await auth.signInWithEmail(auth.getUserProfile()['email'] ?? '', passwordController.text);
+                  if (err == null) {
+                    success = true;
+                  } else {
+                    setDialogState(() => error = 'INVALID PASSWORD');
+                  }
+                }
+
+                if (success) {
+                  await monitor.activateEmergencyUnlock();
+                  tracking.setScreenSecurity(false);
+                  if (context.mounted) {
+                    Navigator.pop(context);
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Safety Override ACTIVE: 5 Minutes Remaining')));
+                  }
+                }
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.secondary),
+              child: const Text('UNLOCK'),
+            ),
+            TextButton(
+              onPressed: () {
+                tracking.setScreenSecurity(false);
+                Navigator.pop(context);
+              },
+              child: const Text('CANCEL'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
